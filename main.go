@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"sort"
 	"sync"
 	"time"
 )
@@ -24,16 +25,26 @@ func main() {
 
 	start := time.Now()
 	var wg sync.WaitGroup
+	openPorts := make(chan int, 1024)
 
 	for port := 1; port <= 1024; port++ {
 		wg.Add(1)
 		go func(p int) {
 			defer wg.Done()
-			if scanPort(host, port) {
-				fmt.Printf("Port %d is OPEN\n", port)
+			if scanPort(host, p) {
+				openPorts <- p
 			}
 		}(port)
 	}
 	wg.Wait()
+	close(openPorts)
+	var results []int
+	for port := range openPorts {
+		results = append(results, port)
+	}
+	sort.Ints(results)
+	for _, port := range results {
+		fmt.Printf("Port %d is OPEN\n", port)
+	}
 	fmt.Printf("Scan complete in: %s\n", time.Since(start))
 }
